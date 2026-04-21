@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Analyzer Pro V2</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="glass-bg"></div>
+
+    <nav class="navbar">
+        <div class="logo">
+            <i data-lucide="trending-up" class="logo-icon"></i>
+            <span>Stock Analyzer <span class="highlight">Pro</span></span>
+        </div>
+        <div class="nav-links">
+            <a href="#" class="nav-tab active" data-target="dashboard-view">Dashboard</a>
+            <a href="#" class="nav-tab" data-target="analysis-view">Analysis (Predict)</a>
+            <a href="#" class="nav-tab" data-target="settings-view">Settings</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        <!-- Settings View -->
+        <section id="settings-view" class="view-section hidden card">
+            <h2>Preferences</h2>
+            <div style="margin-top: 1rem;">
+                <label>Base Currency:</label>
+                <select id="currency-select" style="margin-left: 1rem; padding: 0.5rem; border-radius: 4px; background: rgba(0,0,0,0.5); color: white; border: 1px solid var(--border);">
+                    <option value="INR" selected>INR (₹)</option>
+                    <option value="USD">USD ($)</option>
+                </select>
+                <p class="subtitle" style="margin-top: 0.5rem;">Values will automatically convert live based on the selected base currency.</p>
+            </div>
+        </section>
+
+        <!-- Analysis View -->
+        <section id="analysis-view" class="view-section hidden">
+            <div class="card">
+                <div class="card-header">
+                    <h2>30-Day Portfolio Prediction</h2>
+                    <i data-lucide="line-chart" class="highlight-text"></i>
+                </div>
+                <p class="subtitle">Based on Linear Regression of the past 1-year historical data.</p>
+                <div style="position: relative; height:400px; width:100%">
+                    <canvas id="predictionChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Dashboard View -->
+        <section id="dashboard-view" class="view-section active">
+            <!-- Upload Section -->
+            <section id="upload-section" class="card upload-card">
+                <h2>Analyze Your Portfolio</h2>
+                <p>Paste a URL to your real-life portfolio CSV (e.g., from Google Sheets or GitHub). Columns needed: <code>Ticker, Shares, Average Cost</code>.</p>
+                
+                <div class="url-zone" style="margin-top: 2rem;">
+                    <i data-lucide="link" class="upload-icon"></i>
+                    <div class="input-group">
+                        <input type="url" id="csv-url" placeholder="https://example.com/portfolio.csv" style="flex:1;">
+                        <button id="load-url-btn" class="btn primary-btn">Load URL</button>
+                    </div>
+                </div>
+                
+                <div class="manual-entry">
+                    <p>Or add manually:</p>
+                    <div class="input-group">
+                        <input type="text" id="manual-ticker" placeholder="Ticker (e.g. AAPL)">
+                        <input type="number" id="manual-shares" placeholder="Shares">
+                        <input type="number" id="manual-cost" placeholder="Avg Cost">
+                        <button id="add-manual-btn" class="btn secondary-btn">Add Stock</button>
+                    </div>
+                    <div id="manual-list" class="manual-list"></div>
+                    <button id="analyze-manual-btn" class="btn primary-btn w-full mt-4 hidden">Analyze Portfolio</button>
+                </div>
+            </section>
+
+            <!-- Loading State -->
+            <div id="loading" class="loading-state hidden">
+                <div class="spinner"></div>
+                <p>Analyzing real-time market data & running predictions...</p>
+            </div>
+
+            <!-- Results Section -->
+            <section id="results-section" class="hidden">
+                <!-- Summary Cards -->
+                <div class="summary-grid">
+                    <div class="card summary-card">
+                        <div class="card-header">
+                            <h3>Total Portfolio Value</h3>
+                            <i data-lucide="wallet"></i>
+                        </div>
+                        <h2 id="total-value">₹0.00</h2>
+                    </div>
+                    <div class="card summary-card">
+                        <div class="card-header">
+                            <h3>Total Invested</h3>
+                            <i data-lucide="piggy-bank"></i>
+                        </div>
+                        <h2 id="total-cost">₹0.00</h2>
+                    </div>
+                    <div class="card summary-card" id="pnl-card">
+                        <div class="card-header">
+                            <h3>Total Profit/Loss</h3>
+                            <i data-lucide="activity"></i>
+                        </div>
+                        <h2 id="total-pnl">₹0.00</h2>
+                        <span id="total-pnl-percent" class="badge">0.00%</span>
+                    </div>
+                </div>
+
+                <!-- Main Content Grid -->
+                <div class="main-grid">
+                    <!-- Portfolio Table -->
+                    <div class="card table-card">
+                        <h2>Your Holdings</h2>
+                        <div class="table-container">
+                            <table id="portfolio-table">
+                                <thead>
+                                    <tr>
+                                        <th>Ticker</th>
+                                        <th>Shares</th>
+                                        <th>Avg Cost</th>
+                                        <th>Current Price</th>
+                                        <th>Value</th>
+                                        <th>P&L</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Suggestions / Future Growth -->
+                    <div class="card suggestion-card">
+                        <div class="card-header">
+                            <h2>Future Growth Ideas</h2>
+                            <i data-lucide="zap" class="highlight-text"></i>
+                        </div>
+                        <p class="subtitle">Where to invest next based on market trends to get good returns.</p>
+                        <div id="suggestions-list" class="suggestions-list">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <script src="/static/script.js"></script>
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>
